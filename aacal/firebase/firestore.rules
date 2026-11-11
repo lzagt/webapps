@@ -12,6 +12,11 @@ service cloud.firestore {
         allow update: if true;
       }
 
+      // PIN hash + brute-force counters: server (Admin SDK) only
+      match /private/{docId} {
+        allow read, write: if false;
+      }
+
       match /achievements/{achievementId} {
         allow read: if true;
         // Anyone can check a task to create a pending achievement, but only parent can create an approved one

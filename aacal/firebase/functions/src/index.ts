@@ -1,5 +1,6 @@
 import { getApps, initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { getAuth } from "firebase-admin/auth";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import ejs from "ejs";
 import path from "path";
 
@@ -7,6 +8,17 @@ import { onRequest } from "firebase-functions/v2/https";
 import { fileURLToPath } from "url";
 import { Hono } from "hono";
 import { getRequestListener } from "@hono/node-server";
+import {
+  applyAttempt,
+  freshGuard,
+  hashPin,
+  isValidPin,
+  matchesPin,
+  matchesPlain,
+  statusOf,
+  type AttemptResult,
+  type PinGuardState,
+} from "./pin.js";
 
 if (process.env.FUNCTIONS_EMULATOR === "true") {
   if (!process.env.FIRESTORE_EMULATOR_HOST) {
@@ -317,6 +329,122 @@ app.get("/aac/legacy/:userId/toggle", async (c) => {
 app.get("/aac/legacy/:userId/edit", async (c) => {
   const userId = c.req.param("userId");
   return c.redirect(`/edit?userId=${userId}`, 302);
+});
+
+// ====================================================
+// PIN verification API (server-side, rate limited)
+// See docs/pin-protection.md
+// ====================================================
+
+const SLUG_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const pinRef = (userId: string) => db.doc(`users/${userId}/private/pin`);
+
+function guardOf(data: FirebaseFirestore.DocumentData | undefined): PinGuardState {
+  return { ...freshGuard(), ...(data ?? {}) } as PinGuardState;
+}
+
+function respond(c: any, r: AttemptResult) {
+  if (r.ok) return c.json(r);
+  if (r.locked) {
+    c.header("Retry-After", String(r.retryAfterSec));
+    return c.json(r, 429);
+  }
+  return c.json(r, 401);
+}
+
+/** Returns the uid if the bearer token belongs to the kid's parent. */
+async function parentUid(c: any, userId: string): Promise<string | null> {
+  const m = /^Bearer (.+)$/.exec(c.req.header("authorization") || "");
+  if (!m) return null;
+  try {
+    const { uid } = await getAuth().verifyIdToken(m[1]);
+    const user = await db.doc(`users/${userId}`).get();
+    return user.exists && user.data()?.settings?.parentId === uid ? uid : null;
+  } catch {
+    return null;
+  }
+}
+
+// GET /aac/api/pin/status?userId=  -> lock state, never consumes an attempt
+app.get("/aac/api/pin/status", async (c) => {
+  const userId = c.req.query("userId") || "";
+  if (!SLUG_RE.test(userId)) return c.json({ error: "bad request" }, 400);
+  const snap = await pinRef(userId).get();
+  return c.json(statusOf(guardOf(snap.data()), Date.now()));
+});
+
+// POST /aac/api/pin/verify {userId, pin}
+app.post("/aac/api/pin/verify", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const { userId, pin } = body as { userId?: string; pin?: string };
+  if (!userId || !SLUG_RE.test(userId) || !isValidPin(pin)) {
+    return c.json({ error: "bad request" }, 400);
+  }
+
+  const result = await db.runTransaction(async (tx) => {
+    const userSnap = await tx.get(db.doc(`users/${userId}`));
+    if (!userSnap.exists) return null;
+    const ref = pinRef(userId);
+    const guard = guardOf((await tx.get(ref)).data());
+    const legacy: string | undefined = userSnap.data()?.settings?.pin;
+
+    if (!guard.hash && !legacy) return { ok: true } as AttemptResult; // no PIN
+
+    const { state, result } = applyAttempt(guard, Date.now(), () =>
+      guard.hash ? matchesPin(pin, guard) : matchesPlain(pin, legacy!),
+    );
+
+    // One-time migration: plaintext PIN -> hash, hide it from public reads.
+    if (result.ok && !guard.hash && legacy) {
+      Object.assign(state, hashPin(pin));
+      tx.update(userSnap.ref, {
+        "settings.pin": FieldValue.delete(),
+        "settings.pinRequired": true,
+      });
+    }
+    tx.set(ref, state);
+    return result;
+  });
+
+  if (!result) return c.json({ error: "not found" }, 404);
+  return respond(c, result);
+});
+
+// POST /aac/api/pin/set {userId, pin}   (parent only)
+app.post("/aac/api/pin/set", async (c) => {
+  const { userId, pin } = (await c.req.json().catch(() => ({}))) as {
+    userId?: string;
+    pin?: string;
+  };
+  if (!userId || !SLUG_RE.test(userId) || !isValidPin(pin)) {
+    return c.json({ error: "bad request" }, 400);
+  }
+  if (!(await parentUid(c, userId))) return c.json({ error: "forbidden" }, 403);
+
+  await db.runTransaction(async (tx) => {
+    tx.set(pinRef(userId), { ...freshGuard(), ...hashPin(pin) });
+    tx.update(db.doc(`users/${userId}`), {
+      "settings.pin": FieldValue.delete(),
+      "settings.pinRequired": true,
+    });
+  });
+  return c.json({ ok: true });
+});
+
+// POST /aac/api/pin/unlock {userId}   (parent only: clears lock, skips PIN)
+app.post("/aac/api/pin/unlock", async (c) => {
+  const { userId } = (await c.req.json().catch(() => ({}))) as {
+    userId?: string;
+  };
+  if (!userId || !SLUG_RE.test(userId)) {
+    return c.json({ error: "bad request" }, 400);
+  }
+  if (!(await parentUid(c, userId))) return c.json({ error: "forbidden" }, 403);
+
+  const ref = pinRef(userId);
+  const snap = await ref.get();
+  if (snap.exists) await ref.set({ ...guardOf(snap.data()), ...freshGuard() });
+  return c.json({ ok: true });
 });
 
 // ====================================================

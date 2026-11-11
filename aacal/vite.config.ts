@@ -1,9 +1,13 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, path.resolve(__dirname, './env'), '')
+  // Where /aac/** (Cloud Function API) lives during `vite dev`
+  const apiTarget = env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:5702/demo-aacal/australia-southeast1/api'
+  return {
   plugins: [
     react(),
     tailwindcss()
@@ -17,7 +21,8 @@ export default defineConfig({
   },
   server: {
     host: true,
-    port: 3000
+    port: 3000,
+    proxy: { '/aac/api': { target: apiTarget, changeOrigin: true } }
   },
   build: {
     chunkSizeWarningLimit: 1000,
@@ -33,5 +38,6 @@ export default defineConfig({
         }
       }
     }
+  }
   }
 })

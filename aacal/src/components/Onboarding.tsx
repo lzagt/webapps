@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { doc, getDoc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { setPin as savePinOnServer } from '../lib/pinApi';
 import { db, auth } from '../lib/firebase';
 import { DaySchedule, UserMetadata, Activity } from '../types';
 import { onAuthStateChanged, User } from 'firebase/auth';
@@ -142,12 +143,14 @@ export const Onboarding: React.FC = () => {
         ],
         settings: {
           parentId: user.uid,
-          pin: pin
+          pinRequired: true
         },
         tasks: tasksToSeed
       };
 
       await setDoc(userRef, newProfile);
+      // PIN is hashed and stored server-side only (never in this document)
+      await savePinOnServer(kidId, pin);
 
       // 4. Seed 7 days weekly timetables
       for (const day of DAYS_OF_WEEK) {

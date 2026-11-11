@@ -96,11 +96,16 @@ src/lib/firebase.ts         Firebase init (reads VITE_FIREBASE_*)
 src/lib/emulatorConfig.ts   Emulator host/port resolution
 src/components/             Login, Dashboard, Editor, ...
 env/                        Vite env files (VITE_* only: web config + emulator endpoints)
+docs/                       Design docs (PIN protection)
 firebase/                   Backend/deploy config, independent of the web app
   firebase.json             Hosting (public: ../dist), functions, emulator ports
   firestore.rules/.indexes  Security rules, indexes
   functions/                Cloud Function `api` (served under /aac/**)
 ```
+
+## PIN protection
+
+The kid PIN is verified server-side with lockouts: see [docs/pin-protection.md](docs/pin-protection.md).
 
 ## Troubleshooting
 

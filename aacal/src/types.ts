@@ -5,7 +5,10 @@ export interface AATask {
 
 export interface UserSettings {
   parentId: string;
-  pin: string;
+  /** True when a PIN is set (hash lives server-side in users/{id}/private/pin). */
+  pinRequired?: boolean;
+  /** @deprecated legacy plaintext PIN; migrated to a hash on first successful verify. */
+  pin?: string;
 }
 
 export interface UserMetadata {

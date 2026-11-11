@@ -418,13 +418,14 @@ export const Dashboard: React.FC = () => {
   }
 
   const isParentActive = !!(currentUser && userData && userData.settings?.parentId === currentUser.uid);
-  const requiresPin = userData.settings?.pin ? true : false;
+  const requiresPin = !!(userData.settings?.pinRequired || userData.settings?.pin);
   const isAuthorized = !requiresPin || pinVerified;
 
-  if (!isAuthorized && userData.settings?.pin) {
+  if (!isAuthorized) {
     return (
       <PinPrompt
-        correctPin={userData.settings.pin}
+        userId={userId!}
+        isParent={isParentActive}
         title="Verification Required"
         onVerify={() => {
           setPinVerified(true);
