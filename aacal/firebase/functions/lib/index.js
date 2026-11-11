@@ -1,4 +1,5 @@
-import admin from "firebase-admin";
+import { getApps, initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 import ejs from "ejs";
 import path from "path";
 import { onRequest } from "firebase-functions/v2/https";
@@ -11,10 +12,10 @@ if (process.env.FUNCTIONS_EMULATOR === "true") {
     }
     console.log(`[Functions] Running in emulator mode. Firestore emulator host: ${process.env.FIRESTORE_EMULATOR_HOST}`);
 }
-if (admin.apps.length === 0) {
-    admin.initializeApp();
+if (getApps().length === 0) {
+    initializeApp();
 }
-const db = admin.firestore();
+const db = getFirestore();
 const app = new Hono();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

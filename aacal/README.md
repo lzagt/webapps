@@ -12,7 +12,7 @@ React + Vite + Firebase (Auth, Firestore, Cloud Functions, Hosting) web app.
 
 ```bash
 npm install
-(cd functions && npm install && npm run build)
+(cd firebase/functions && npm install && npm run build)
 
 # terminal 1: emulators (Auth, Firestore, Functions, Hosting)
 npm run emulator
@@ -23,21 +23,22 @@ npm run dev
 
 Open http://localhost:3000 (Vite dev server). Emulator UI: http://localhost:5700.
 
-`npm run dev` uses `.env.development`, which points at a fake `demo-aacal` project
+`npm run dev` uses `env/.env.development`, which points at a fake `demo-aacal` project
 and the local emulators, so nothing touches real Firebase data.
 Data is lost when the emulators stop (add `--export-on-exit` / `--import` to keep it).
 
 ## 3. How configuration works
 
 Vite loads env files by mode (later wins):
-`.env` < `.env.[mode]` < `.env.local` < `.env.[mode].local`
+`.env` < `.env.[mode]` < `env/.env.local` < `.env.[mode].local`
+(all in `env/`, set via `envDir` in `vite.config.ts`)
 
 | Command | Mode | Env file | Target |
 |---|---|---|---|
-| `npm run dev` | development | `.env.development` | emulators, project `demo-aacal` |
-| `npm run build` | production | `.env.production` | real Firebase project |
+| `npm run dev` | development | `env/.env.development` | emulators, project `demo-aacal` |
+| `npm run build` | production | `env/.env.production` | real Firebase project |
 
-Put personal overrides in `.env.local` (git-ignored). See `.env.example` for all variables.
+Put personal overrides in `env/.env.local` (git-ignored). See `env/.env.example` for all variables.
 
 ### Firebase web config (`VITE_FIREBASE_*`)
 
@@ -48,8 +49,8 @@ clear error if a required one is missing. Web API keys are not secrets.
 
 ### Emulator settings
 
-Ports default to the ones in `firebase.json` (Firestore 5703, Auth 5705), so you
-normally don't set anything. Optional overrides:
+The web app does not read `firebase/firebase.json`. Ports are set in `env/.env.development` / `env/.env.emulator`
+(Firestore 5703, Auth 5705) and must match `firebase/firebase.json`; fallback is Firebase defaults. Overrides:
 
 | Variable | Meaning |
 |---|---|
@@ -58,11 +59,11 @@ normally don't set anything. Optional overrides:
 | `VITE_FIRESTORE_EMULATOR_HOST` / `_PORT` | Firestore only |
 | `VITE_AUTH_EMULATOR_HOST` / `_PORT` | Auth only |
 
-Ports are read when Vite starts: restart `npm run dev` after editing `firebase.json` or env files.
+Ports are read when Vite starts: restart `npm run dev` after editing env files.
 
 ### Recipes
 
-- **Dev against the real project** – `.env.local`:
+- **Dev against the real project** – `env/.env.local`:
   ```
   VITE_USE_EMULATORS=false
   VITE_FIREBASE_API_KEY=...
@@ -70,7 +71,7 @@ Ports are read when Vite starts: restart `npm run dev` after editing `firebase.j
   VITE_FIREBASE_PROJECT_ID=...
   VITE_FIREBASE_APP_ID=...
   ```
-- **Emulators on another machine** – `.env.local`: `VITE_EMULATOR_HOST=192.168.1.5`
+- **Emulators on another machine** – `env/.env.local`: `VITE_EMULATOR_HOST=192.168.1.5`
 - **Different emulator project id** – change `VITE_FIREBASE_PROJECT_ID` and the
   `--project` flag in the `emulator` script in `package.json` so they match.
 
@@ -78,13 +79,15 @@ Ports are read when Vite starts: restart `npm run dev` after editing `firebase.j
 
 ```bash
 npm run build                      # type-check + build into dist/ using .env.production
-(cd functions && npm run build)
+npm run build:functions
 firebase login
-firebase use --add                 # choose your project (creates git-ignored .firebaserc)
-firebase deploy                    # hosting + functions + firestore rules/indexes
+(cd firebase && firebase use --add)  # choose your project (creates git-ignored firebase/.firebaserc)
+npm run deploy                     # hosting + functions + firestore rules/indexes
 ```
 
-To use your own Firebase project, edit `.env.production` with its web config.
+To use your own Firebase project, edit `env/.env.production` with its web config.
+The `firebase/` dir is the only place that knows about backend deployment; the web app only consumes `VITE_*`
+vars, so retargeting (emulator / staging / prod) = swap env file (`--mode`) + `firebase use <alias>`.
 
 ## 5. Project layout
 
@@ -92,9 +95,11 @@ To use your own Firebase project, edit `.env.production` with its web config.
 src/lib/firebase.ts         Firebase init (reads VITE_FIREBASE_*)
 src/lib/emulatorConfig.ts   Emulator host/port resolution
 src/components/             Login, Dashboard, Editor, ...
-functions/src/index.ts      Cloud Function `api` (served under /aac/**)
-firebase.json               Hosting, functions, emulator ports
-firestore.rules             Security rules
+env/                        Vite env files (VITE_* only: web config + emulator endpoints)
+firebase/                   Backend/deploy config, independent of the web app
+  firebase.json             Hosting (public: ../dist), functions, emulator ports
+  firestore.rules/.indexes  Security rules, indexes
+  functions/                Cloud Function `api` (served under /aac/**)
 ```
 
 ## Troubleshooting
@@ -102,4 +107,4 @@ firestore.rules             Security rules
 - **"Missing Firebase config"** – required `VITE_FIREBASE_*` var is absent for the current mode.
 - **Auth/Firestore connection refused** – emulators not running, or ports differ from `firebase.json`/env.
 - **Firestore emulator won't start** – install Java.
-- **Port already in use** – change ports in `firebase.json` and restart both processes.
+- **Port already in use** – change ports in `firebase/firebase.json` and `env/` and restart both processes.
