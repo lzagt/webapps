@@ -1,1 +1,5 @@
 *.swp
+
+# Local container node mount paths
+.node_mnt
+
