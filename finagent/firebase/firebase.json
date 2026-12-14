@@ -1,0 +1,45 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "finagent",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local",
+        "src"
+      ],
+      "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run build"]
+    }
+  ],
+  "hosting": {
+    "public": "../dist",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [
+      {
+        "source": "/fa/**",
+        "function": { "functionId": "finagentApi", "region": "australia-southeast1" }
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "emulators": {
+    "hub": { "port": 5711 },
+    "functions": { "port": 5712 },
+    "firestore": { "port": 5713 },
+    "hosting": { "port": 5714 },
+    "auth": { "port": 5715 },
+    "logging": { "port": 5716 },
+    "ui": { "enabled": true, "port": 5710 },
+    "singleProjectMode": true
+  }
+}

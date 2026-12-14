@@ -1,0 +1,26 @@
+{
+  "name": "finagent-functions",
+  "description": "Cloud Functions for FinAgent (trading engine + market data API)",
+  "version": "1.0.0",
+  "main": "lib/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test lib/core/*.test.js lib/*.test.js",
+    "smoke:prices": "tsc && node lib/scripts/smokePrices.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.6",
+    "firebase-admin": "^14.5.0",
+    "firebase-functions": "^7.4.0",
+    "hono": "^4.13.17"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": "24"
+  },
+  "private": true
+}

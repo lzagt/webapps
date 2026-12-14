@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Portfolios: owner may read; ALL writes go through the Cloud Function
+    // (Admin SDK) so balances, fills and prices cannot be forged by clients.
+    match /accounts/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+
+      match /{sub=**} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if false;
+      }
+    }
+
+    // Cached market quotes, written only by the Cloud Function.
+    match /marketdata/{market} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}
