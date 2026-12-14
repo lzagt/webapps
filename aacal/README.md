@@ -36,6 +36,7 @@ Vite loads env files by mode (later wins):
 | Command | Mode | Env file | Target |
 |---|---|---|---|
 | `npm run dev` | development | `env/.env.development` | emulators, project `demo-aacal` |
+| `npm run build:emul` | emulator | `env/.env.emulator` | emulator container without Functions (`demo-project`, `VITE_PIN_MOCK=true`) |
 | `npm run build` | production | `env/.env.production` | real Firebase project |
 
 Put personal overrides in `env/.env.local` (git-ignored). See `env/.env.example` for all variables.
@@ -60,6 +61,17 @@ The web app does not read `firebase/firebase.json`. Ports are set in `env/.env.d
 | `VITE_AUTH_EMULATOR_HOST` / `_PORT` | Auth only |
 
 Ports are read when Vite starts: restart `npm run dev` after editing env files.
+
+### Running without the Cloud Functions emulator (`VITE_PIN_MOCK`)
+
+When creating a kid profile or entering a kid PIN, the app normally sends requests to `/aac/api/pin/*` on the Cloud Functions emulator. If your local setup or emulator container only runs **Auth + Firestore** (without Cloud Functions), those `/aac/api/pin/*` requests will fall back to `index.html` and fail with a JSON error.
+
+To work around this, set `VITE_PIN_MOCK=true`:
+- **What it does:** Handles `/aac/api/pin/*` in your browser's `localStorage` (under `aacal_mock_pin_<kidId>`) with the same 5-wrong-tries lockout UX, instead of calling the server.
+- **Emulator container builds (`npm run build:emul`):** Already enabled in `env/.env.emulator`, so `npm run build:emul` works out of the box without Cloud Functions.
+- **Local dev (`npm run dev`):** If you don't want to run the Functions emulator locally, add `VITE_PIN_MOCK=true` to `env/.env.local` and restart `npm run dev`. Remove it (or set `VITE_PIN_MOCK=false`) when you want to test the real Cloud Functions.
+- **Resetting a mocked PIN or lockout:** Open browser DevTools → Console and run `localStorage.removeItem('aacal_mock_pin_<kidId>')` (or clear site data).
+- **Production safety:** Vite removes the mock code during `npm run build` as long as `VITE_PIN_MOCK` is not set. **Never** set `VITE_PIN_MOCK=true` in `.env.production`.
 
 ### Recipes
 
@@ -110,6 +122,7 @@ The kid PIN is verified server-side with lockouts: see [docs/pin-protection.md](
 ## Troubleshooting
 
 - **"Missing Firebase config"** – required `VITE_FIREBASE_*` var is absent for the current mode.
+- **"PIN API returned non-JSON" / `Unexpected token '<', "<!DOCTYPE "...`** – `/aac/api/pin/*` was served `index.html` instead of reaching the Cloud Function. Either build & start the Functions emulator (`npm run build:func && npm run emulator`), or enable `VITE_PIN_MOCK=true` (already set in `env/.env.emulator` for `npm run build:emul`).
 - **Auth/Firestore connection refused** – emulators not running, or ports differ from `firebase.json`/env.
 - **Firestore emulator won't start** – install Java.
 - **Port already in use** – change ports in `firebase/firebase.json` and `env/` and restart both processes.

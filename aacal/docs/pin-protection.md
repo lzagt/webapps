@@ -95,3 +95,11 @@ with `VITE_API_PROXY_TARGET`).
 ```bash
 cd firebase/functions && npm test   # throttling + hashing unit tests
 ```
+
+## Local development without Cloud Functions
+
+If you are running against an emulator container or local setup that only provides **Auth + Firestore** (without the Cloud Functions emulator / `/aac/**` rewrite), set `VITE_PIN_MOCK=true` (already enabled in [`env/.env.emulator`](../env/.env.emulator) for `npm run build:emul`):
+
+- [`src/lib/pinApi.ts`](../src/lib/pinApi.ts) stores the PIN and attempt/lockout state in browser `localStorage` under `aacal_mock_pin_<userId>` instead of calling `/aac/api/pin/*`.
+- It mirrors the 5-attempt limit, escalating lockout countdown, and parent unlock flow so UI/onboarding testing works normally.
+- **For local testing only:** client-side `localStorage` provides **no real security** (anyone can inspect or clear it in DevTools). Never enable `VITE_PIN_MOCK=true` in production; Vite strips the mock code from builds where `VITE_PIN_MOCK` is unset.
