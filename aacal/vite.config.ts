@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, path.resolve(__dirname, './env'), '')
+  const env = loadEnv(mode, path.resolve(import.meta.dirname, './env'), '')
   // Where /aac/** (Cloud Function API) lives during `vite dev`
   const apiTarget = env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:5702/demo-aacal/australia-southeast1/api'
   return {
@@ -13,10 +13,10 @@ export default defineConfig(({ mode }) => {
     tailwindcss()
   ],
   // env files live in env/, keeping the project root clean
-  envDir: path.resolve(__dirname, './env'),
+  envDir: path.resolve(import.meta.dirname, './env'),
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src')
+      '@': path.resolve(import.meta.dirname, './src')
     }
   },
   server: {
