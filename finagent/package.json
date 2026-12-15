@@ -5,11 +5,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:emulator": "tsc && vite build --mode emulator",
     "build:emul": "tsc && vite build --mode emulator",
-    "build:func": "npm --prefix firebase/functions run build",
-    "test:func": "npm --prefix firebase/functions test",
-    "emulator": "firebase --config firebase/firebase.json emulators:start --project demo-finagent",
-    "deploy": "firebase --config firebase/firebase.json deploy",
+    "build:func": "npm --prefix functions run build",
+    "test:func": "npm --prefix functions test",
+    "emulator": "firebase emulators:start --project demo-finagent",
+    "deploy": "firebase deploy",
     "preview": "vite preview"
   },
   "dependencies": {

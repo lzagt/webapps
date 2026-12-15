@@ -17,9 +17,9 @@
     "types": ["vite/client"],
     "paths": {
       "@/*": ["./src/*"],
-      "@core/*": ["./firebase/functions/src/core/*"]
+      "@core/*": ["./functions/src/core/*"]
     }
   },
-  "include": ["src", "firebase/functions/src/core"],
-  "exclude": ["firebase/functions/src/core/**/*.test.ts"]
+  "include": ["src", "functions/src/core"],
+  "exclude": ["functions/src/core/**/*.test.ts"]
 }

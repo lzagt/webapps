@@ -14,7 +14,7 @@
 
 ```bash
 npm install
-(cd firebase/functions && npm install && npm run build)
+(cd functions && npm install && npm run build)
 
 # terminal 1: emulators (Auth, Firestore, Functions, Hosting)
 npm run emulator
@@ -31,7 +31,7 @@ Data is lost when the emulators stop (add `--export-on-exit` / `--import` to kee
 
 ## 3. Market data sources
 
-All quotes are fetched and cached server-side in Cloud Functions (`firebase/functions/src/quotes.ts` & `providers.ts`) and persisted to Firestore `marketdata/{market}` so every user shares the cached snapshot and free API quotas are respected.
+All quotes are fetched and cached server-side in Cloud Functions (`functions/src/quotes.ts` & `providers.ts`) and persisted to Firestore `marketdata/{market}` so every user shares the cached snapshot and free API quotas are respected.
 
 | Market | Default Provider | Auth / Key | Cache TTL | Notes |
 |---|---|---|---|---|
@@ -41,7 +41,7 @@ All quotes are fetched and cached server-side in Cloud Functions (`firebase/func
 
 ### Offline mock mode (`MARKET_DATA_MOCK`)
 
-When running local emulators without internet access, create `firebase/functions/.env.local` with:
+When running local emulators without internet access, create `functions/.env.local` with:
 
 ```
 MARKET_DATA_MOCK=true
@@ -54,7 +54,7 @@ This switches all three markets to deterministic mock quotes (`mockQuotes`). Nev
 Verify all three public market feeds directly from CLI (no Firebase emulator required):
 
 ```bash
-cd firebase/functions && npm run smoke:prices
+cd functions && npm run smoke:prices
 ```
 
 ## 4. How configuration works
@@ -65,9 +65,11 @@ Vite loads env files by mode (later wins):
 
 | Command | Mode | Env file | Target |
 |---|---|---|---|
-| `npm run dev` | development | `env/.env.development` | emulators, project `demo-finagent` |
-| `npm run build:emul` | emulator | `env/.env.emulator` | emulator container (`demo-project`, ports 8080/9099) |
+| `npm run dev` | development | `env/.env.development` | local emulators, project `demo-finagent` |
+| `npm run build:emulator` | emulator | `env/.env.emulator` | `app-deploy` emulator container (`demo-project`, ports 8080/9099) |
 | `npm run build` | production | `env/.env.production.local` | real Firebase project |
+
+For `app-deploy` emulator container runs, pre-build Functions and the emulator static bundle (`npm run build:func && npm run build:emulator`), and put offline overrides such as `MARKET_DATA_MOCK=true` in `functions/.env.local`. See `docs/agent-firebase-emulator-adaptation.md` and `docs/emulator-adaptation-handoff.md` for details.
 
 Put personal overrides in `env/.env.local` (git-ignored). See `env/.env.example` for all variables.
 
@@ -78,12 +80,12 @@ Put personal overrides in `env/.env.local` (git-ignored). See `env/.env.example`
 npm run build                        # type-check + build into dist/
 npm run build:func                   # build Cloud Functions
 firebase login
-(cd firebase && firebase use --add)  # choose your project (creates git-ignored firebase/.firebaserc)
+firebase use --add                  # choose your project (creates git-ignored .firebaserc)
 npm run deploy                       # hosting + functions + firestore rules/indexes
 ```
 
 ## 6. Architecture & Security
 
-- **Shared pure core (`firebase/functions/src/core/`)**: `catalog.ts` & `engine.ts` define all 36 instruments and average-cost accounting (`equity - initialCapital == realizedPnl + unrealizedPnl`). Both the backend and frontend (`@core/*` alias) share this logic.
-- **Authoritative server execution (`firebase/functions/src/app.ts`)**: Hono HTTP API mounted under `/fa/api/**` via Hosting rewrites and Vite dev proxy. Every account open, trade, USD⇄USDC conversion, equity mark, and reset executes atomically in Firestore transactions using server-cached quotes.
-- **Firestore Rules (`firebase/firestore.rules`)**: Users can only read their own `accounts/{uid}` document and subcollections (`trades`, `equity`), and read cached `marketdata/{market}`. All client writes are denied (`allow write: if false`).
+- **Shared pure core (`functions/src/core/`)**: `catalog.ts` & `engine.ts` define all 36 instruments and average-cost accounting (`equity - initialCapital == realizedPnl + unrealizedPnl`). Both the backend and frontend (`@core/*` alias) share this logic.
+- **Authoritative server execution (`functions/src/app.ts`)**: Hono HTTP API mounted under `/fa/api/**` via Hosting rewrites and Vite dev proxy. Every account open, trade, USD⇄USDC conversion, equity mark, and reset executes atomically in Firestore transactions using server-cached quotes.
+- **Firestore Rules (`firestore.rules`)**: Users can only read their own `accounts/{uid}` document and subcollections (`trades`, `equity`), and read cached `marketdata/{market}`. All client writes are denied (`allow write: if false`).

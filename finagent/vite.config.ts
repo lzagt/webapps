@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),
         // Pure trading/catalog logic shared with Cloud Functions (no Node/Firebase deps)
-        '@core': path.resolve(import.meta.dirname, './firebase/functions/src/core'),
+        '@core': path.resolve(import.meta.dirname, './functions/src/core'),
       },
     },
     server: {

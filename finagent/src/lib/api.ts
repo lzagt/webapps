@@ -3,7 +3,7 @@ import type { CashCurrency } from '@core/catalog';
 import type { Fill, Side } from '@core/engine';
 import type { QuotesResponse } from './types';
 
-/** Client for the Cloud Function API (firebase/functions/src/app.ts), served under /fa/api/**. */
+/** Client for the Cloud Function API (functions/src/app.ts), served under /fa/api/**. */
 
 const BASE = '/fa/api';
 

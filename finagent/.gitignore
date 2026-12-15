@@ -9,7 +9,7 @@ firebase-debug.*.log*
 
 # Firebase cache
 .firebase/
-firebase/.firebase/
+.emulator-data/
 
 # Firebase config
 
@@ -17,7 +17,6 @@ firebase/.firebase/
 # For a team working on the same Firebase project(s), it is recommended to leave
 # it commented so all members can deploy to the same project(s) in .firebaserc.
 .firebaserc
-firebase/.firebaserc
 
 # Runtime data
 pids
@@ -77,6 +76,8 @@ node_modules/
 .env.*.local
 
 # Cloud Functions build output
-firebase/functions/lib
+functions/lib
 # Functions emulator secrets / env
+functions/.env.local
+functions/.secret.local
 .secret.local
